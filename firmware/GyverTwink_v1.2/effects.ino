@@ -55,6 +55,20 @@ static CRGB fire2Color(int heat) {
   const byte* b = fire2.col[k + 1];
   return CRGB(a[0] + ((int)b[0] - a[0]) * f / 255, a[1] + ((int)b[1] - a[1]) * f / 255, a[2] + ((int)b[2] - a[2]) * f / 255);
 }
+// ---- флаг России ----
+// цвета полос (белый светодиод очень яркий, поэтому он приглушён до 170)
+#define FLAG_WHITE CRGB(170, 170, 170)
+#define FLAG_BLUE  CRGB(0, 20, 255)
+#define FLAG_RED   CRGB(255, 0, 0)
+// минимальная яркость мерцания: 255 - мерцания нет, 0 - гаснет полностью
+#define FLAG_FLOOR 115
+
+// цвет полосы по высоте: ny = 255 наверху, 0 внизу
+static CRGB fxFlagBand(int ny) {
+  if (ny >= 170) return FLAG_WHITE;
+  if (ny >= 85) return FLAG_BLUE;
+  return FLAG_RED;
+}
 
 // цвет светодиода i для эффектов, которые считаются независимо по каждому светодиоду
 static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
@@ -107,12 +121,14 @@ static CRGB fxColor(byte e, int i, byte scale, uint16_t phase) {
       }
       return c;
     }
-    case FX_BREATH: {
-      // вся гирлянда «дышит» одним цветом, который медленно плывёт по палитре; scale сдвигает фазу по карте
-      byte arg = ph + (nx + ny) / 2 * scale / 64;
-      byte b = 30 + fxEase(arg) * 225 / 255;
-      return fxScale(ColorFromPalette(paletteArr[0], phase >> 3, 255, LINEARBLEND), b);
+      case FX_BREATH: {
+      // ФЛАГ РОССИИ: каждый светодиод мерцает своим шумом, полоса определяется высотой
+      int n = inoise8((uint16_t)(i * 97), phase * 2, 0);
+      n = constrain(n, 60, 196);
+      byte b = FLAG_FLOOR + (n - 60) * (255 - FLAG_FLOOR) / 136;
+      return fxScale(fxFlagBand(ny), b);
     }
+
     case FX_WAVE_Y: {
       byte v = fxEase(ny * k + ph);
       return fxScale(ColorFromPalette(paletteArr[3], v, 255, LINEARBLEND), 60 + v * 195 / 255);
